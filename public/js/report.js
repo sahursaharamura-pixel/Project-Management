@@ -7,11 +7,11 @@
    ═══════════════════════════════════════════════════════ */
 
 const STATUS = {
-  chua_bat_dau:   { label:'Chưa bắt đầu',   cls:'s-idle', color:'#94a3b8' },
-  dang_thuc_hien: { label:'Đang thực hiện', cls:'s-prog', color:'#3b82f6' },
-  hoan_thanh:     { label:'Hoàn thành',     cls:'s-done', color:'#10b981' },
-  cham_tien_do:   { label:'Chậm tiến độ',   cls:'s-slow', color:'#f59e0b' },
-  qua_han:        { label:'Quá hạn',        cls:'s-late', color:'#ef4444' },
+  chua_bat_dau:   { label:'Chưa bắt đầu',   cls:'s-idle', color:'#5f6d82' },
+  dang_thuc_hien: { label:'Đang thực hiện', cls:'s-prog', color:'#4a50a8' },
+  hoan_thanh:     { label:'Hoàn thành',     cls:'s-done', color:'#047857' },
+  cham_tien_do:   { label:'Chậm tiến độ',   cls:'s-slow', color:'#b45309' },
+  qua_han:        { label:'Quá hạn',        cls:'s-late', color:'#c8141b' },
   tam_dung:       { label:'Tạm dừng',       cls:'s-idle', color:'#cbd5e1' },
 };
 const ORDER = ['hoan_thanh','dang_thuc_hien','cham_tien_do','qua_han','chua_bat_dau','tam_dung'];
@@ -35,7 +35,7 @@ const money = v => {
 };
 const dDiff = (a, b) => Math.round((a - b) / 86400000);
 const today0 = () => { const d = new Date(); d.setHours(0,0,0,0); return d; };
-const pColor = p => p >= 80 ? '#10b981' : p >= 50 ? '#3b82f6' : p >= 20 ? '#f59e0b' : '#ef4444';
+const pColor = p => p >= 80 ? '#047857' : p >= 50 ? '#4a50a8' : p >= 20 ? '#b45309' : '#c8141b';
 
 /* Tình trạng thời hạn của 1 hạng mục */
 function deadline(it) {
@@ -92,7 +92,7 @@ function donut(byStatus) {
         ${arcs}
         <text x="${C}" y="${C - 2}" text-anchor="middle" font-size="21"
               font-weight="800" fill="#0f172a">${pct}%</text>
-        <text x="${C}" y="${C + 14}" text-anchor="middle" font-size="10" fill="#94a3b8">
+        <text x="${C}" y="${C + 14}" text-anchor="middle" font-size="10" fill="#5f6d82">
           hoàn thành
         </text>
       </svg>
@@ -188,7 +188,7 @@ function gantt(items) {
     const x = X(cur);
     axis += `<line x1="${x.toFixed(1)}" y1="${TOP - 5}" x2="${x.toFixed(1)}" y2="${H - 6}"
                    stroke="#e2e8f0" stroke-width="1"/>
-             <text x="${(x + 3).toFixed(1)}" y="${TOP - 9}" font-size="9" fill="#94a3b8">
+             <text x="${(x + 3).toFixed(1)}" y="${TOP - 9}" font-size="9" fill="#5f6d82">
                ${cur.getMonth() + 1}/${String(cur.getFullYear()).slice(2)}</text>`;
     cur = new Date(cur.getFullYear(), cur.getMonth() + 1, 1);
   }
@@ -198,7 +198,7 @@ function gantt(items) {
   if (t >= min && t <= max) {
     const x = X(t);
     mark = `<line x1="${x.toFixed(1)}" y1="${TOP - 5}" x2="${x.toFixed(1)}" y2="${H - 6}"
-                  stroke="#ef4444" stroke-width="1.2" stroke-dasharray="3,2"/>`;
+                  stroke="#c8141b" stroke-width="1.2" stroke-dasharray="3,2"/>`;
   }
 
   const bars = rows.map((it, k) => {
@@ -216,7 +216,7 @@ function gantt(items) {
               fill="${st.color}" fill-opacity=".2" stroke="${st.color}" stroke-width=".8"/>
         <rect x="${x1.toFixed(1)}" y="${y + 3}" width="${(w * pr / 100).toFixed(1)}" height="12"
               rx="3" fill="${st.color}"/>
-        <text x="${(x2 + 5).toFixed(1)}" y="${y + 13}" font-size="9" fill="#64748b">${pr}%</text>
+        <text x="${(x2 + 5).toFixed(1)}" y="${y + 13}" font-size="9" fill="#5f6d82">${pr}%</text>
       </g>`;
   }).join('');
 
@@ -231,7 +231,7 @@ function gantt(items) {
       <svg viewBox="0 0 ${W} ${H}" xmlns="http://www.w3.org/2000/svg" role="img"
            aria-label="Biểu đồ Gantt tiến độ hạng mục">${axis}${bars}${mark}</svg>
     </div>
-    <div class="glg">${lg}<span><i style="background:#ef4444"></i>Mốc hôm nay</span></div>`;
+    <div class="glg">${lg}<span><i style="background:#c8141b"></i>Mốc hôm nay</span></div>`;
 }
 
 /* ═══════════ CHI TIẾT 1 DỰ ÁN ═══════════ */

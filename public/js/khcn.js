@@ -133,7 +133,7 @@ function render() {
 
     // header
     sg.innerHTML = `
-      <div class="sg-header ${g.color}" onclick="toggleSg('${g.id}')">
+      <div tabindex="0" role="button" class="sg-header ${g.color}" onclick="toggleSg('${g.id}')">
         <span class="sg-icon">${g.icon}</span>
         <span class="sg-title">${esc(g.title)}</span>
         <span class="sg-meta">${items.length} hạng mục &nbsp;·&nbsp; ${totalBudget ? totalBudget.toLocaleString('vi') + ' Tr.đ' : 'KP chưa xác định'}</span>
@@ -201,19 +201,19 @@ function buildRow(item, g) {
 
   wrap.innerHTML = `
     <td class="khcn-td td-stt">${esc(item.stt)||''}</td>
-    <td class="khcn-td td-title" onclick="toggleRow('${item.id}')">
+    <td tabindex="0" class="khcn-td td-title" onclick="toggleRow('${item.id}')">
       <div style="padding-left:${indent}px">
-        <span class="khcn-title-text l${item.lvl}">${item.title?esc(item.title):'<em style="color:#94a3b8">Chưa có tên</em>'}</span>
+        <span class="khcn-title-text l${item.lvl}">${item.title?esc(item.title):'<em style="color:#5f6d82">Chưa có tên</em>'}</span>
       </div>
       <div class="edit-form-td ${isExp?'open':''}" id="ef_${item.id}" onclick="event.stopPropagation()">
         ${buildEditForm(item)}
       </div>
     </td>
     <td class="khcn-td td-unit">${esc(item.unit)||'—'}</td>
-    <td class="khcn-td td-budget">${item.budget?`<span class="row-budget">${item.budget.toLocaleString('vi')} Tr.đ</span>`:'<span style="color:#94a3b8;font-size:12px">TBD</span>'}</td>
-    <td class="khcn-td td-source">${item.source&&srcMap[item.source]?`<span class="row-badge ${srcCls}">${srcLbl}</span>`:'<span style="color:#94a3b8;font-size:12px">—</span>'}</td>
+    <td class="khcn-td td-budget">${item.budget?`<span class="row-budget">${item.budget.toLocaleString('vi')} Tr.đ</span>`:'<span style="color:#5f6d82;font-size:12px">TBD</span>'}</td>
+    <td class="khcn-td td-source">${item.source&&srcMap[item.source]?`<span class="row-badge ${srcCls}">${srcLbl}</span>`:'<span style="color:#5f6d82;font-size:12px">—</span>'}</td>
     <td class="khcn-td td-status"><span class="status-label ${stClass}">${stLabel}</span></td>
-    <td class="khcn-td td-note" title="${esc(item.note)||''}">${item.note?`<span class="td-note-text">${esc(item.note)}</span>`:'<span style="color:#94a3b8">—</span>'}</td>
+    <td class="khcn-td td-note" title="${esc(item.note)||''}">${item.note?`<span class="td-note-text">${esc(item.note)}</span>`:'<span style="color:#5f6d82">—</span>'}</td>
     <td class="khcn-td td-actions">
       <div style="display:flex;gap:3px;justify-content:center">
         <button class="act-btn" title="Thêm con" onclick="openAddItem('${item.gid}','${item.id}',${item.lvl+1})">＋</button>
@@ -242,31 +242,31 @@ function buildEditForm(item) {
   return `
     <div class="form-grid">
       <div class="form-group">
-        <label class="form-label">STT</label>
+        <label for="f_stt_${item.id}" class="form-label">STT</label>
         <input class="form-input" id="f_stt_${item.id}" value="${esc(item.stt)}">
       </div>
       <div class="form-group">
-        <label class="form-label">Đơn vị đề xuất</label>
+        <label for="f_unit_${item.id}" class="form-label">Đơn vị đề xuất</label>
         <input class="form-input" id="f_unit_${item.id}" value="${esc(item.unit)}">
       </div>
       <div class="form-group span2">
-        <label class="form-label">Tên hoạt động</label>
+        <label for="f_title_${item.id}" class="form-label">Tên hoạt động</label>
         <textarea class="form-textarea" id="f_title_${item.id}">${esc(item.title)}</textarea>
       </div>
       <div class="form-group">
-        <label class="form-label">Kinh phí (Triệu đồng)</label>
+        <label for="f_budget_${item.id}" class="form-label">Kinh phí (Triệu đồng)</label>
         <input class="form-input" type="number" id="f_budget_${item.id}" value="${item.budget||''}">
       </div>
       <div class="form-group">
-        <label class="form-label">Nguồn vốn</label>
+        <label for="f_source_${item.id}" class="form-label">Nguồn vốn</label>
         <select class="form-select" id="f_source_${item.id}">${srcOpts}</select>
       </div>
       <div class="form-group">
-        <label class="form-label">Trạng thái</label>
+        <label for="f_status_${item.id}" class="form-label">Trạng thái</label>
         <select class="form-select" id="f_status_${item.id}">${stOpts}</select>
       </div>
       <div class="form-group">
-        <label class="form-label">Ghi chú</label>
+        <label for="f_note_${item.id}" class="form-label">Ghi chú</label>
         <input class="form-input" id="f_note_${item.id}" value="${esc(item.note)||''}">
       </div>
     </div>

@@ -131,7 +131,7 @@ function buildSxkdEditForm(type, item) {
   const defs = SXKD_FIELD_DEFS[type];
   const fields = defs.map(f => `
     <div class="form-group ${f.span2 ? 'span2' : ''}">
-      <label class="form-label">${f.label}</label>
+      <label class="form-label" for="sf_${type}_${item.id}_${f.key}">${f.label}</label>
       ${sxkdFieldInput(type, item.id, f, item[f.key])}
     </div>`).join('');
   return `
@@ -152,7 +152,7 @@ function buildSxkdTscdRow(item) {
   tr.id = 'srow_tscd_' + item.id;
   tr.innerHTML = `
     <td class="khcn-td td-stt">${esc(item.stt)}</td>
-    <td class="khcn-td td-title" onclick="toggleSxkdRow('tscd','${item.id}')">
+    <td tabindex="0" class="khcn-td td-title" onclick="toggleSxkdRow('tscd','${item.id}')">
       <span class="khcn-title-text l1">${esc(item.title)}</span>
       <div class="edit-form-td ${isExp ? 'open' : ''}" id="sef_tscd_${item.id}" onclick="event.stopPropagation()">
         ${buildSxkdEditForm('tscd', item)}
@@ -178,7 +178,7 @@ function buildSxkdCphdRow(item) {
   tr.id = 'srow_cphd_' + item.id;
   tr.innerHTML = `
     <td class="khcn-td td-stt">${esc(item.stt)}</td>
-    <td class="khcn-td td-title" onclick="toggleSxkdRow('cphd','${item.id}')">
+    <td tabindex="0" class="khcn-td td-title" onclick="toggleSxkdRow('cphd','${item.id}')">
       <span class="khcn-title-text l1">${esc(item.title)}</span>
       <div class="edit-form-td ${isExp ? 'open' : ''}" id="sef_cphd_${item.id}" onclick="event.stopPropagation()">
         ${buildSxkdEditForm('cphd', item)}
@@ -204,7 +204,7 @@ function buildSxkdDoichieuRow(item, idx) {
   tr.id = 'srow_doichieu_' + item.id;
   tr.innerHTML = `
     <td class="khcn-td td-stt">${arrIdx + 1}</td>
-    <td class="khcn-td td-title" onclick="toggleSxkdRow('doichieu','${item.id}')">
+    <td tabindex="0" class="khcn-td td-title" onclick="toggleSxkdRow('doichieu','${item.id}')">
       <span class="khcn-title-text l1">${esc(item.tsc)}</span>
       <div class="edit-form-td ${isExp ? 'open' : ''}" id="sef_doichieu_${item.id}" onclick="event.stopPropagation()">
         ${buildSxkdEditForm('doichieu', item)}
@@ -321,7 +321,7 @@ function openAddSxkdItem(type) {
     const defs = SXKD_FIELD_DEFS[type];
     body.innerHTML = `<div class="form-grid">${defs.map(f => `
       <div class="form-group ${f.span2 ? 'span2' : ''}">
-        <label class="form-label">${f.label}</label>
+        <label class="form-label" for="sf_${type}_new_${f.key}">${f.label}</label>
         ${sxkdFieldInput(type, 'new', f, '')}
       </div>`).join('')}</div>`;
   }
@@ -394,7 +394,7 @@ function renderSxkdGroup(root, { type, catClass, icon, title, sourceNote }) {
   const sg = document.createElement('div');
   sg.className = 'sg';
   const metaTxt = type === 'doichieu' ? `${arr.length} cặp cần rà soát` : `${arr.length} hạng mục &nbsp;·&nbsp; ${total.toLocaleString('vi')} Tr.đ`;
-  sg.innerHTML = `<div class="sg-header ${catClass}" onclick="this.parentElement.classList.toggle('collapsed')">
+  sg.innerHTML = `<div tabindex="0" role="button" class="sg-header ${catClass}" onclick="this.parentElement.classList.toggle('collapsed')">
     <span class="sg-icon">${icon}</span><span class="sg-title">${title}</span>
     <span class="sg-meta">${metaTxt}</span><span class="sg-chevron">▾</span></div>`;
 

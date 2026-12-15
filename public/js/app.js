@@ -1687,6 +1687,22 @@ window.addEventListener('popstate', ()=>{
 let chatOpen = false;
 let chatExpanded = false;
 
+/* Lịch sử hội thoại: chỉ giữ trong bộ nhớ trang (F5/đăng xuất là mất),
+   gửi kèm mỗi câu hỏi để AI hiểu câu hỏi nối tiếp. Server cũng tự cắt lại. */
+const CHAT_HISTORY_MAX = 10;
+let chatHistory = [];
+let chatWelcomeHTML = null;
+
+function newChat(){
+  chatHistory = [];
+  const wrap = $('chat-messages');
+  if(chatWelcomeHTML !== null) wrap.innerHTML = chatWelcomeHTML;
+  const quickBtns = $('chat-quick');
+  if(quickBtns) quickBtns.style.display = '';
+  $('chat-input').value = '';
+  $('chat-input').focus();
+}
+
 function toggleChat(){
   chatOpen = !chatOpen;
   $('chat-panel').style.display = chatOpen ? 'flex' : 'none';
@@ -1726,6 +1742,7 @@ async function sendChat(){
   const msg   = input.value.trim();
   if(!msg) return;
 
+  if(chatWelcomeHTML === null) chatWelcomeHTML = $('chat-messages').innerHTML;
   input.value = '';
   addMsg(msg, 'user');
 
@@ -1741,12 +1758,17 @@ async function sendChat(){
     const res  = await fetch('/api/chat', {
       method:  'POST',
       headers: {'Content-Type':'application/json'},
-      body:    JSON.stringify({ message: msg }),
+      body:    JSON.stringify({ message: msg, history: chatHistory }),
     });
     const data = await res.json();
     thinking.remove();
     if(data.error) addMsg('❌ Lỗi: '+data.error, 'bot');
-    else           addMsg(data.reply, 'bot');
+    else {
+      addMsg(data.reply, 'bot');
+      // Chỉ lưu lượt hỏi-đáp thành công; lỗi không đưa vào ngữ cảnh
+      chatHistory.push({ role:'user', content: msg }, { role:'assistant', content: data.reply });
+      chatHistory = chatHistory.slice(-CHAT_HISTORY_MAX);
+    }
   } catch(e) {
     thinking.remove();
     addMsg('❌ Không kết nối được server. Thử lại sau.', 'bot');

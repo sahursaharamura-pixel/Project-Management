@@ -124,7 +124,9 @@ QUY TẮC TRẢ LỜI (bắt buộc tuân thủ):
 - Khi cần nhấn mạnh tên công việc/hạng mục ở đầu dòng, in đậm ĐÚNG phần tên đó bằng cú pháp **tên** (không để lẫn dấu ** ra ngoài chuỗi in đậm, không in đậm cả câu)
 - Không dùng heading #
 - Không bịa thêm thông tin ngoài dữ liệu đã cho
-- Mục van_ban_dinh_kem chỉ có TÊN văn bản. Khi câu hỏi cần nội dung văn bản (nội dung, số liệu, kết luận, tóm tắt...), PHẢI gọi công cụ doc_van_ban với file_id tương ứng để đọc trước khi trả lời; khi trả lời dựa vào văn bản thì nêu tên văn bản làm nguồn`;
+- Mục van_ban_dinh_kem chỉ có TÊN văn bản. Khi câu hỏi cần nội dung văn bản (nội dung, số liệu, kết luận, tóm tắt...), PHẢI gọi công cụ doc_van_ban với file_id tương ứng để đọc trước khi trả lời; khi trả lời dựa vào văn bản thì nêu tên văn bản làm nguồn
+- Các tin nhắn trước trong hội thoại là ngữ cảnh: hiểu các câu hỏi nối tiếp ("dự án đó", "còn hạng mục kia", "chi tiết hơn") theo nội dung đã trao đổi. Nếu câu trả lời cũ khác với DỮ LIỆU hiện tại thì luôn theo DỮ LIỆU hiện tại
+- Nếu cần nội dung văn bản đã đọc ở lượt trước thì gọi lại doc_van_ban, không dựa vào trí nhớ`;
 }
 
 /* Dịch mã lỗi của Anthropic sang thông báo tiếng Việt dễ hiểu. */
@@ -139,13 +141,40 @@ function dichLoiAPI(err) {
 }
 
 /* ── GỌI CLAUDE API ───────────────────────────────────────── */
-async function hoiClaude(apiKey, cauHoi, nguoiDung) {
+/* ── LỊCH SỬ HỘI THOẠI ────────────────────────────────────────
+   Lịch sử chỉ nằm ở trình duyệt, mỗi lần hỏi gửi kèm lên; server không lưu.
+   Giới hạn cứng ở đây (không tin client) để token mỗi lần gọi có trần cố định:
+   - tối đa LICH_SU_TOI_DA tin gần nhất
+   - mỗi tin cắt còn KY_TU_TOI_DA_MOI_TIN ký tự
+   Chỉ giữ text hỏi/đáp, KHÔNG giữ nội dung văn bản AI đã đọc qua công cụ. */
+const LICH_SU_TOI_DA       = 10;
+const KY_TU_TOI_DA_MOI_TIN = 1000;
+
+function chuanHoaLichSu(lichSu) {
+  if (!Array.isArray(lichSu)) return [];
+  const sach = [];
+  for (const m of lichSu.slice(-LICH_SU_TOI_DA)) {
+    if (!m || (m.role !== 'user' && m.role !== 'assistant')) continue;
+    if (typeof m.content !== 'string' || !m.content.trim()) continue;
+    const content = m.content.trim().slice(0, KY_TU_TOI_DA_MOI_TIN);
+    /* API yêu cầu user/assistant xen kẽ -> gộp 2 tin liền nhau cùng vai */
+    const cuoi = sach[sach.length - 1];
+    if (cuoi && cuoi.role === m.role) cuoi.content += '\n' + content;
+    else sach.push({ role: m.role, content });
+  }
+  /* Phải mở đầu bằng user và kết thúc bằng assistant (câu hỏi mới nối sau) */
+  while (sach.length && sach[0].role !== 'user') sach.shift();
+  while (sach.length && sach[sach.length - 1].role !== 'assistant') sach.pop();
+  return sach;
+}
+
+async function hoiClaude(apiKey, cauHoi, nguoiDung, lichSu) {
   if (!cauHoi) throw badRequest('Thiếu câu hỏi');
   kiemTraApiKey(apiKey);
 
   const nguCanh = await gomNguCanh(siteService.siteCua(nguoiDung));
   const system  = taoSystemPrompt(nguCanh);
-  const messages = [{ role: 'user', content: cauHoi }];
+  const messages = [...chuanHoaLichSu(lichSu), { role: 'user', content: cauHoi }];
 
   for (let vong = 0; ; vong++) {
     const parsed = await goiAPI(apiKey, {
@@ -216,4 +245,4 @@ async function goiAPI(apiKey, body) {
   return parsed;
 }
 
-module.exports = { hoiClaude, gomNguCanh };
+module.exports = { hoiClaude, gomNguCanh, chuanHoaLichSu };

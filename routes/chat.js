@@ -10,7 +10,7 @@ const { requireAuth } = require('../middleware/auth');
 module.exports = (apiKey) => {
 
   router.post('/chat', requireAuth, ah(async (req, res) => {
-    const reply = await chatService.hoiClaude(apiKey, req.body.message, req.session.user);
+    const reply = await chatService.hoiClaude(apiKey, req.body.message, req.session.user, req.body.history);
     res.json({ reply });
   }));
 

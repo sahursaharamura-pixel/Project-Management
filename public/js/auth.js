@@ -194,6 +194,7 @@ async function doLogin() {
     if (taiLaiNeuDoiSite(currentUser.site_info?.site)) return;
     closeLoginModal();
     updateAuthUI();
+    if (typeof taiLaiSauDangNhap === 'function') taiLaiSauDangNhap();
     toast?.('Đăng nhập thành công: '+currentUser.name);
   } catch(e) {
     errEl.textContent = e.message;
@@ -201,14 +202,11 @@ async function doLogin() {
   }
 }
 
+/* Đăng xuất xong tải lại trang về trang chủ: xóa hết dữ liệu người dùng trước
+   còn đang hiện trên màn hình, khách chỉ còn thấy form đăng nhập. */
 async function doLogout() {
   await apiAuth('/logout', { method:'POST' }).catch(()=>{});
-  const siteKhach = await apiAuth('/site').catch(()=>null);
-  if (taiLaiNeuDoiSite(siteKhach?.site)) return;
-  currentUser = null;
-  updateAuthUI();
-  toast?.('Đã đăng xuất');
-  if (typeof showPage==='function') showPage('dashboard');
+  location.href = '/';
 }
 
 /* ═══ ĐỔI MẬT KHẨU ═══ */
@@ -272,16 +270,16 @@ function renderUsers(users) {
     <tr>
       <td>${escapeHtml(u.username)}</td>
       <td>${escapeHtml(u.name)}</td>
-      <td>${u.email ? escapeHtml(u.email) : '<span style="color:#94a3b8">—</span>'}</td>
+      <td>${u.email ? escapeHtml(u.email) : '<span style="color:#5f6d82">—</span>'}</td>
       <td>${CAP_BAC_LABEL[u.cap_bac] || (u.role==='admin'?'⭐ Quản trị viên':'Người dùng')}</td>
-      <td>${u.disabled?'<span style="color:#dc2626">Đã khóa</span>':'<span style="color:#059669">Hoạt động</span>'}</td>
+      <td>${u.disabled?'<span style="color:#c8141b">Đã khóa</span>':'<span style="color:#047857">Hoạt động</span>'}</td>
       <td>${new Date(u.created_at).toLocaleDateString('vi-VN')}</td>
       <td style="text-align:center;white-space:nowrap">
         <button class="btn-outline btn-sm" onclick="editUser(${u.id},'${escapeHtml(u.username)}','${escapeHtml(u.name)}','${u.role}')">✏️</button>
         <button class="btn-outline btn-sm" onclick="toggleUserDisabled(${u.id},${!u.disabled})">${u.disabled?'🔓 Mở khóa':'🔒 Khóa'}</button>
-        <button class="btn-outline btn-sm" onclick="deleteUser(${u.id},'${escapeHtml(u.name)}')" style="color:#dc2626">🗑</button>
+        <button class="btn-outline btn-sm" onclick="deleteUser(${u.id},'${escapeHtml(u.name)}')" style="color:#c8141b">🗑</button>
       </td>
-    </tr>`).join('') || '<tr><td colspan="7" style="text-align:center;color:#94a3b8">Chưa có tài khoản</td></tr>';
+    </tr>`).join('') || '<tr><td colspan="7" style="text-align:center;color:#5f6d82">Chưa có tài khoản</td></tr>';
 }
 
 const AUDIT_ACTION_LABEL = {
@@ -318,11 +316,11 @@ function renderAuditLog() {
   tbody.innerHTML = pageLogs.map(l => `
     <tr>
       <td style="white-space:nowrap">${new Date(l.created_at).toLocaleString('vi-VN')}</td>
-      <td>${escapeHtml(l.name)} <span style="color:#94a3b8">(${escapeHtml(l.username)})</span></td>
+      <td>${escapeHtml(l.name)} <span style="color:#5f6d82">(${escapeHtml(l.username)})</span></td>
       <td>${AUDIT_ACTION_LABEL[l.action]||l.action}</td>
       <td>${AUDIT_ENTITY_LABEL[l.entity]||l.entity}</td>
       <td>${escapeHtml(l.entity_name)}${l.detail?' — '+escapeHtml(l.detail):''}</td>
-    </tr>`).join('') || '<tr><td colspan="5" style="text-align:center;color:#94a3b8">Chưa có nhật ký</td></tr>';
+    </tr>`).join('') || '<tr><td colspan="5" style="text-align:center;color:#5f6d82">Chưa có nhật ký</td></tr>';
 
   const pgWrap = document.getElementById('audit-pagination');
   if (!pgWrap) return;
@@ -422,19 +420,19 @@ function openProfile() {
 /* Được showPage('ho-so') gọi: tải dữ liệu hồ sơ rồi render. */
 async function loadProfile() {
   const box = document.getElementById('profile-box');
-  if (box) box.innerHTML = '<div style="text-align:center;color:#94a3b8;padding:32px">Đang tải hồ sơ…</div>';
+  if (box) box.innerHTML = '<div style="text-align:center;color:#5f6d82;padding:32px">Đang tải hồ sơ…</div>';
   try {
     const p = await apiAuth('/me/profile');
     renderProfile(p);
   } catch (e) {
-    if (box) box.innerHTML = `<div style="color:#dc2626;padding:24px">${escapeHtml(e.message)}</div>`;
+    if (box) box.innerHTML = `<div style="color:#c8141b;padding:24px">${escapeHtml(e.message)}</div>`;
   }
 }
 
 function renderProfile(p) {
   const box = document.getElementById('profile-box');
   if (!box) return;
-  const val = v => (v ? escapeHtml(v) : '<span style="color:#94a3b8">—</span>');
+  const val = v => (v ? escapeHtml(v) : '<span style="color:#5f6d82">—</span>');
 
   const rows = [
     ['Họ và tên',      val(p.name)],
@@ -442,7 +440,7 @@ function renderProfile(p) {
     ['Chức vụ',        val(p.chuc_danh)],
     ['Phòng ban',      val(p.phong_ban)],
     ['Email',          val(p.email)],
-    ['Đơn vị',         val(p.site_ten) + (p.don_vi_id ? ` <span style="color:#94a3b8;font-weight:500">(mã ${escapeHtml(p.don_vi_id)})</span>` : '')],
+    ['Đơn vị',         val(p.site_ten) + (p.don_vi_id ? ` <span style="color:#5f6d82;font-weight:500">(mã ${escapeHtml(p.don_vi_id)})</span>` : '')],
     ['Quyền hạn',      CAP_BAC_LABEL[p.cap_bac] || ROLE_LABEL[p.role] || escapeHtml(p.role)],
   ];
 
@@ -451,7 +449,7 @@ function renderProfile(p) {
 
   box.innerHTML = `
     <div style="max-width:640px;margin:0 auto;background:#fff;border:1px solid #e2e8f0;border-radius:14px;overflow:hidden">
-      <div style="display:flex;align-items:center;gap:16px;padding:24px;background:linear-gradient(135deg,#1e3a8a,#2563eb);color:#fff">
+      <div style="display:flex;align-items:center;gap:16px;padding:24px;background:linear-gradient(135deg,#1e3a8a,#2b318a);color:#fff">
         <div style="width:64px;height:64px;border-radius:50%;background:rgba(255,255,255,.2);display:flex;align-items:center;justify-content:center;font-size:28px;font-weight:800;flex-shrink:0">${initial}</div>
         <div style="min-width:0">
           <div style="font-size:20px;font-weight:800;line-height:1.3">${escapeHtml(p.name || '')}</div>
@@ -461,7 +459,7 @@ function renderProfile(p) {
       <div style="padding:8px 24px 20px">
         ${rows.map(([k, v]) => `
           <div style="display:flex;padding:14px 0;border-bottom:1px solid #f1f5f9;font-size:14px">
-            <div style="width:150px;flex-shrink:0;color:#64748b;font-weight:600">${k}</div>
+            <div style="width:150px;flex-shrink:0;color:#5f6d82;font-weight:600">${k}</div>
             <div style="color:#0f172a;font-weight:600;word-break:break-word">${v}</div>
           </div>`).join('')}
       </div>

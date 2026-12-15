@@ -3,13 +3,13 @@
 /* ═══ CONSTANTS ═══ */
 const STATUS = {
   chua_bat_dau:  { label:'Chưa bắt đầu', pill:'p-gray',  color:'#94a3b8' },
-  dang_thuc_hien:{ label:'Đang thực hiện',pill:'p-blue',  color:'#3b82f6' },
+  dang_thuc_hien:{ label:'Đang thực hiện',pill:'p-blue',  color:'#4a50a8' },
   hoan_thanh:    { label:'Hoàn thành',    pill:'p-green', color:'#10b981' },
   cham_tien_do:  { label:'Chậm tiến độ', pill:'p-amber', color:'#f59e0b' },
   qua_han:       { label:'Quá hạn',       pill:'p-red',   color:'#ef4444' },
   tam_dung:      { label:'Tạm dừng',      pill:'p-gray',  color:'#cbd5e1' },
 };
-const PROJ_COLORS = ['#3b82f6','#10b981','#8b5cf6','#f59e0b','#ef4444','#06b6d4','#ec4899','#f97316'];
+const PROJ_COLORS = ['#4a50a8','#047857','#6d28d9','#b45309','#c8141b','#0e7490','#be185d','#c2410c'];
 
 /* ═══ HELPERS ═══ */
 const $ = id => document.getElementById(id);
@@ -26,7 +26,7 @@ const fmtMoney = v => {
   if (v >= 1e6) return Math.round(v/1e6)+' tr';
   return v.toLocaleString('vi-VN');
 };
-const pColor = p => p>=80?'#10b981':p>=50?'#3b82f6':p>=20?'#f59e0b':'#ef4444';
+const pColor = p => p>=80?'#10b981':p>=50?'#4a50a8':p>=20?'#f59e0b':'#ef4444';
 
 function toast(msg, err=false) {
   const el=$('toast');
@@ -88,7 +88,7 @@ function showPage(name){
   }
   else if(name==='nhap-lieu'){
     clearInterval(dashTimer);
-    loadProjects().then(()=>{renderProjManageList();loadItems();});
+    loadProjects().then(()=>{renderProjManageList();loadItems();}).catch(()=>{});
   }
   else if(name==='khcn'){
     clearInterval(dashTimer);
@@ -116,9 +116,17 @@ function showPage(name){
 /* ══════════════════════════════════════
    DASHBOARD
 ══════════════════════════════════════ */
+/* Chỉ hẹn giờ tự làm mới khi tải được (chưa đăng nhập -> 401 -> không hẹn giờ,
+   tránh cứ 60 giây lại bật form đăng nhập). */
 function startDashboard(){
-  loadDashboard();
-  startRefreshTimer();
+  loadDashboard().then(startRefreshTimer).catch(()=>{});
+}
+
+/* Gọi từ doLogin(): khách chưa đăng nhập chưa tải được dữ liệu gì -> tải lại trang đang xem. */
+function taiLaiSauDangNhap(){
+  if(routeFromURL()) return;
+  const dangXem=document.querySelector('.page.active')?.id?.replace('page-','');
+  showPage(dangXem && dangXem!=='du-an' ? dangXem : 'dashboard');
 }
 
 function startRefreshTimer(){
@@ -156,10 +164,10 @@ function renderKPIs(d){
   $('db-kpis').innerHTML = [
     { val: onTime,       of: d.projects.length, label: 'Dự án đúng tiến độ', color: '#fff' },
     { val: t.done||0,    of: t.total||0,        label: 'Hoàn thành',         color: '#6ee7b7' },
-    { val: inProg,       of: t.total||0,        label: 'Đang TH',            color: '#93c5fd' },
+    { val: inProg,       of: t.total||0,        label: 'Đang TH',            color: '#a5a8d8' },
     { val: t.problem||0, of: t.total||0,        label: 'Chậm / Quá hạn',     color: '#fca5a5' },
   ].map(k=>`<div class="pdh-kpi">
-    <div class="pdh-kpi-val" style="color:${k.color}">${k.val}<span style="font-size:16px;opacity:.6">/${k.of}</span></div>
+    <div class="pdh-kpi-val" style="color:${k.color}">${k.val}<span style="font-size:16px;opacity:.85">/${k.of}</span></div>
     <div class="pdh-kpi-label">${k.label}</div>
   </div>`).join('');
 }
@@ -186,7 +194,7 @@ function renderDonut(byStatus,total){
   ctx.font='bold 38px Segoe UI,system-ui,sans-serif';
   ctx.textAlign='center'; ctx.textBaseline='middle';
   ctx.fillText(pct+'%',cx,cy-10);
-  ctx.fillStyle='#64748b';
+  ctx.fillStyle='#5f6d82';
   ctx.font='14px Segoe UI,system-ui,sans-serif';
   ctx.fillText('hoàn thành',cx,cy+18);
   $('donut-legend').innerHTML=data.map(d=>{
@@ -217,7 +225,7 @@ function renderAlerts(projs,recent){
   }
   if(!alerts.length) alerts.push({cls:'a-green',icon:'✅',title:'Không có vấn đề cần chú ý',sub:'Tất cả dự án đang trong kiểm soát'});
   $('alert-list').innerHTML=alerts.map(a=>`
-    <div class="alert-item ${a.cls}${a.pid?' clickable':''}"${a.pid?` onclick="loadProjectDetail(${a.pid})" title="Xem chi tiết dự án"`:''}>
+    <div class="alert-item ${a.cls}${a.pid?' clickable':''}"${a.pid?` tabindex="0" role="button" onclick="loadProjectDetail(${a.pid})" title="Xem chi tiết dự án"`:''}>
       <div class="alert-icon">${a.icon}</div>
       <div><div class="alert-title">${a.title}</div><div class="alert-sub">${a.sub}</div></div>
     </div>`).join('');
@@ -235,7 +243,7 @@ function renderProjCards(projs){
       const days=Math.ceil((new Date(p.end_date)-new Date())/86400000);
       deadline=days>0?`Còn ${days} ngày`:(days===0?'Đến hạn hôm nay':`Quá hạn ${Math.abs(days)} ngày`);
     }
-    return `<div class="pcard${activeTabId===p.id?' selected':''}" style="--pc:${col};cursor:pointer" onclick="loadProjectDetail(${p.id})">
+    return `<div tabindex="0" role="button" class="pcard${activeTabId===p.id?' selected':''}" style="--pc:${col};cursor:pointer" onclick="loadProjectDetail(${p.id})">
       <div class="pcard-top">
         <div class="pcard-badge" style="background:${col}18;color:${col}">
           <span style="width:8px;height:8px;border-radius:50%;background:${col};display:inline-block"></span>
@@ -244,7 +252,7 @@ function renderProjCards(projs){
         <div class="pcard-name">${esc(p.name)}</div>
         <div style="margin-top:8px;display:flex;gap:8px;align-items:center;flex-wrap:wrap">
           <span class="pill ${st.cls}">${st.label}</span>
-          ${deadline?`<span style="font-size:12px;color:#64748b">${deadline}</span>`:''}
+          ${deadline?`<span style="font-size:12px;color:#5f6d82">${deadline}</span>`:''}
         </div>
       </div>
       <div class="pcard-body">
@@ -256,7 +264,7 @@ function renderProjCards(projs){
         <div class="pcard-prog-label">
           <span>Tiến độ (theo thời lượng HM)</span><b>${pct}%</b>
         </div>
-        <div class="pbar"><div class="pbar-fill" style="width:${pct}%;background:linear-gradient(90deg,${col},${col}aa)"></div></div>
+        <div class="pbar"><div class="pbar-fill" style="width:${pct}%;background:${col}"></div></div>
       </div>
       <div class="pcard-foot">
         <span>${p.start_date?fmtDate(p.start_date):'—'} → ${p.end_date?fmtDate(p.end_date):'—'}</span>
@@ -268,7 +276,7 @@ function renderProjCards(projs){
         <div class="pcard-th-time">${fmtDateTime(p.tinh_hinh_moi.created_at)}</div>
       </div>`:''}
     </div>`;
-  }).join('')||'<div style="color:#94a3b8;padding:20px">Chưa có dự án nào.</div>';
+  }).join('')||'<div style="color:#5f6d82;padding:20px">Chưa có dự án nào.</div>';
 }
 
 function selectProjCard(pid,col,el){
@@ -289,12 +297,12 @@ function renderProjTabs(projs,allItems){
       style="${active?`border-top:3px solid ${col};color:${col}`:''}"
       onclick="switchTab(${p.id},'${col}')">
       ${esc(p.name)}
-      ${p.overdue>0?`<span class="pill p-red" style="font-size:10px;padding:2px 8px">${p.overdue}</span>`:''}
+      ${p.overdue>0?`<span class="pill p-red" style="font-size:12px;padding:2px 8px">${p.overdue}</span>`:''}
     </div>`;
   }).join('');
   _allDashItems=allItems; // lưu để dùng cho phân trang
   $('proj-detail-panels').innerHTML=projs.map(p=>{
-    const items=allItems.filter(i=>i.project_id===p.id).sort((a,b)=>new Date(a.start_date||0)-new Date(b.start_date||0));
+    const items=xepHangMucCon(allItems.filter(i=>i.project_id===p.id).sort((a,b)=>new Date(a.start_date||0)-new Date(b.start_date||0)));
     return `<div class="ppanel${p.id===activeTabId?' active':''}" id="panel-${p.id}">${buildItemTable(items,p.id,1)}</div>`;
   }).join('');
 }
@@ -311,8 +319,40 @@ function switchTab(pid,col){
   const panel=$('panel-'+pid); if(panel) panel.classList.add('active');
 }
 
+/* ── HẠNG MỤC CON ──
+   Xếp mỗi hạng mục con ngay sau hạng mục cha (giữ thứ tự sẵn có của hạng mục lớn).
+   Hạng mục con mà cha không có trong danh sách (do đang lọc) thì giữ nguyên chỗ. */
+function xepHangMucCon(items){
+  const ids=new Set(items.map(i=>i.id));
+  const conCua={};
+  items.forEach(i=>{ if(i.parent_id&&ids.has(i.parent_id)) (conCua[i.parent_id]=conCua[i.parent_id]||[]).push(i); });
+  const out=[];
+  items.forEach(i=>{
+    if(i.parent_id&&ids.has(i.parent_id)) return;
+    out.push(i);
+    (conCua[i.id]||[]).forEach(c=>out.push(c));
+  });
+  return out;
+}
+
+/* Ô tên hạng mục: hạng mục lớn kèm số mục con; hạng mục con thụt vào.
+   dangHien = danh sách đang hiển thị: cha không có trong đó (do lọc) thì ghi tên cha. */
+function tenHangMucHTML(i, dangHien, pri='', size=''){
+  const sz=size?`font-size:${size}`:'';
+  const nhom=i.group_name?`<div class="tbl-sub">${esc(i.group_name)}</div>`:'';
+  if(!i.parent_id){
+    const soCon=dangHien.filter(x=>x.parent_id===i.id).length;
+    return `<div class="tbl-name" style="${sz}">${pri}${esc(i.name)}${soCon?`<span class="hm-con-badge">${soCon} mục con</span>`:''}</div>${nhom}`;
+  }
+  const chaDangHien=dangHien.some(x=>x.id===i.parent_id);
+  return `<div class="hm-con">
+    <div class="tbl-name" style="${sz}"><span class="hm-con-mui">↳</span>${pri}${esc(i.name)}</div>
+    ${chaDangHien?nhom:`<div class="tbl-sub">Thuộc: ${esc(i.parent_name||'')}</div>`}
+  </div>`;
+}
+
 function deadlineNote(item){
-  if(!item.end_date) return {text:'—',cls:'',style:'color:#94a3b8'};
+  if(!item.end_date) return {text:'—',cls:'',style:'color:#5f6d82'};
   const today=new Date(); today.setHours(0,0,0,0);
   const end=new Date(item.end_date);
   const diffDays=Math.ceil((end-today)/86400000); // dương = còn, âm = đã qua
@@ -333,7 +373,7 @@ function deadlineNote(item){
   }
   if(diffDays===0) return {text:'Đến hạn hôm nay!',style:'color:#92400e;font-weight:700;background:#fef3c7;padding:3px 10px;border-radius:20px;font-size:12px'};
   if(diffDays<=7)  return {text:`Còn ${diffDays} ngày`,style:'color:#92400e;font-weight:600;background:#fef3c7;padding:3px 10px;border-radius:20px;font-size:12px'};
-  if(diffDays<=14) return {text:`Còn ${diffDays} ngày`,style:'color:#1d4ed8;font-weight:500;background:#dbeafe;padding:3px 10px;border-radius:20px;font-size:12px'};
+  if(diffDays<=14) return {text:`Còn ${diffDays} ngày`,style:'color:#222770;font-weight:500;background:#e1e2f3;padding:3px 10px;border-radius:20px;font-size:12px'};
   return {text:`Còn ${diffDays} ngày`,style:'color:#475569;font-size:12px'};
 }
 
@@ -382,7 +422,7 @@ function applyDbFilter(){
   // Group filtered items theo project
   projects.forEach(p=>{
     const panel=$('panel-'+p.id); if(!panel) return;
-    const pItems = filtered.filter(i=>i.project_id===p.id).sort((a,b)=>new Date(a.start_date||0)-new Date(b.start_date||0));
+    const pItems = xepHangMucCon(filtered.filter(i=>i.project_id===p.id).sort((a,b)=>new Date(a.start_date||0)-new Date(b.start_date||0)));
     panel.innerHTML = buildItemTable(pItems, p.id, 1);
   });
 
@@ -411,23 +451,20 @@ function buildItemTable(items, pid, page=1){
       duration=days+' ngày';
     }
     const th=i.tinh_hinh_moi;
-    return `<tr class="item-row" onclick="toggleItemDetailView(${i.id},${pid},this)" style="cursor:pointer">
-      <td>
-        <div class="tbl-name">${esc(i.name)}</div>
-        ${i.group_name?`<div class="tbl-sub">${esc(i.group_name)}</div>`:''}
-      </td>
+    return `<tr tabindex="0" class="item-row${i.parent_id?' hm-con-row':''}" onclick="toggleItemDetailView(${i.id},${pid},this)" style="cursor:pointer">
+      <td>${tenHangMucHTML(i,items)}</td>
       <td><span class="pill ${s.pill}">${s.label}</span></td>
       <td style="color:#475569">${duration}</td>
       <td style="color:#475569">${fmtDate(i.start_date)}</td>
-      <td style="color:#64748b">${fmtDate(i.end_date)}</td>
+      <td style="color:#5f6d82">${fmtDate(i.end_date)}</td>
       <td style="color:#475569">${esc(i.assignee)||'—'}</td>
-      <td>${th?`<span class="th-preview">${esc(th.noi_dung.substring(0,40))}${th.noi_dung.length>40?'…':''}</span>`:'<span style="color:#94a3b8;font-size:12px">Chưa có</span>'}</td>
+      <td>${th?`<span class="th-preview">${esc(th.noi_dung.substring(0,40))}${th.noi_dung.length>40?'…':''}</span>`:'<span style="color:#5f6d82;font-size:12px">Chưa có</span>'}</td>
       <td><span style="${note.style}">${note.text}</span></td>
     </tr>
     <tr class="item-detail-row" id="db-detail-${i.id}" style="display:none">
       <td colspan="8" style="padding:0;background:#f8fafc;border-bottom:2px solid #e2e8f0">
         <div class="item-detail-inner" id="db-detail-content-${i.id}">
-          <div style="padding:20px;text-align:center;color:#94a3b8">Đang tải...</div>
+          <div style="padding:20px;text-align:center;color:#5f6d82">Đang tải...</div>
         </div>
       </td>
     </tr>`;
@@ -440,7 +477,7 @@ function buildItemTable(items, pid, page=1){
     `).join('')}
     <button class="pg-btn" onclick="gotoPage(${pid},${page+1})" ${page>=totalPages?'disabled':''}>Sau ›</button>
     <span class="pg-info">Trang ${page}/${totalPages} · ${items.length} hạng mục</span>
-  </div>` : `<div class="pg-info" style="padding:10px 18px;font-size:13px;color:#94a3b8">${items.length} hạng mục</div>`;
+  </div>` : `<div class="pg-info" style="padding:10px 18px;font-size:13px;color:#5f6d82">${items.length} hạng mục</div>`;
 
   return `<div class="table-wrap"><table class="tbl">
     <thead><tr>
@@ -472,7 +509,7 @@ async function toggleItemDetailView(itemId, pid, rowEl){
   detailRow.style.display='';
   rowEl.classList.add('row-active');
   // Load lịch sử — chỉ xem
-  content.innerHTML='<div style="padding:16px 20px;text-align:center;color:#94a3b8">Đang tải...</div>';
+  content.innerHTML='<div style="padding:16px 20px;text-align:center;color:#5f6d82">Đang tải...</div>';
   try{
     const logs = await api('/items/'+itemId+'/tinh-hinh');
     content.innerHTML=`<div class="item-detail-inner">
@@ -491,10 +528,10 @@ async function toggleItemDetailView(itemId, pid, rowEl){
             <div class="th-log-meta"><span>${fmtDateTime(l.created_at)}</span></div>
           </div>
         </div>`).join('')
-      : '<div style="padding:16px 20px;color:#94a3b8;font-size:13px">Chưa có cập nhật nào. Vào trang chi tiết dự án để thêm.</div>'}
+      : '<div style="padding:16px 20px;color:#5f6d82;font-size:13px">Chưa có cập nhật nào. Vào trang chi tiết dự án để thêm.</div>'}
     </div>`;
   } catch(e){
-    content.innerHTML='<div style="padding:16px;color:#dc2626">Lỗi tải dữ liệu</div>';
+    content.innerHTML='<div style="padding:16px;color:#c8141b">Lỗi tải dữ liệu</div>';
   }
 }
 
@@ -511,11 +548,11 @@ async function toggleItemDetail(itemId, rowEl){
   detailRow.style.display='';
   rowEl.classList.add('row-active');
   // Load lịch sử
-  content.innerHTML='<div style="padding:20px;text-align:center;color:#94a3b8">Đang tải...</div>';
+  content.innerHTML='<div style="padding:20px;text-align:center;color:#5f6d82">Đang tải...</div>';
   try{
     const logs=await api('/items/'+itemId+'/tinh-hinh');
     content.innerHTML=renderItemDetail(itemId, logs);
-  } catch(e){ content.innerHTML='<div style="padding:20px;color:#dc2626">Lỗi tải dữ liệu</div>'; }
+  } catch(e){ content.innerHTML='<div style="padding:20px;color:#c8141b">Lỗi tải dữ liệu</div>'; }
 }
 
 function renderItemDetail(itemId, logs){
@@ -524,9 +561,9 @@ function renderItemDetail(itemId, logs){
       <span style="font-size:14px;font-weight:700;color:#0f172a">📋 Lịch sử tình hình triển khai</span>
       <button class="btn-primary btn-sm js-nhap-lieu" onclick="openAddTinhHinh(${itemId})">➕ Thêm cập nhật</button>
     </div>
-    <div id="tinh-hinh-form-${itemId}" style="display:none;padding:12px 16px;background:#eff6ff;border-bottom:1px solid #bfdbfe">
+    <div id="tinh-hinh-form-${itemId}" style="display:none;padding:12px 16px;background:#f1f2fa;border-bottom:1px solid #c9cbe8">
       <textarea id="th-input-${itemId}" rows="3" placeholder="Nhập tình hình triển khai..."
-        style="width:100%;border:1px solid #bfdbfe;border-radius:8px;padding:10px;font-size:13px;font-family:inherit;resize:vertical;outline:none"></textarea>
+        style="width:100%;border:1px solid #c9cbe8;border-radius:8px;padding:10px;font-size:13px;font-family:inherit;resize:vertical;outline:none"></textarea>
       ${thAttachHTML('th-file-'+itemId)}
       <div style="display:flex;gap:8px;margin-top:8px">
         <button class="btn-primary btn-sm" onclick="saveTinhHinh(${itemId})">💾 Lưu</button>
@@ -546,7 +583,7 @@ function renderItemDetail(itemId, logs){
             </div>
           </div>
         </div>`).join('')
-      : '<div style="padding:16px 20px;color:#94a3b8;font-size:13px">Chưa có cập nhật nào. Nhấn ➕ để thêm.</div>'}
+      : '<div style="padding:16px 20px;color:#5f6d82;font-size:13px">Chưa có cập nhật nào. Nhấn ➕ để thêm.</div>'}
     </div>
   </div>`;
 }
@@ -682,7 +719,7 @@ function renderProjManageList(){
   if(!editingProjId && $('pm-manager')) $('pm-manager').value=currentUser?.name||'';
   const el=$('proj-manage-list'); if(!el) return;
   if(!projects.length){
-    el.innerHTML='<div style="padding:20px;text-align:center;color:#94a3b8;font-size:14px">Chưa có dự án nào</div>';
+    el.innerHTML='<div style="padding:20px;text-align:center;color:#5f6d82;font-size:14px">Chưa có dự án nào</div>';
     return;
   }
   el.innerHTML=projects.map((p,i)=>{
@@ -789,7 +826,7 @@ function updateAutoStatus() {
   const st = calcAutoStatus(startVal, endVal);
   if (!st) {
     display.textContent = '— Nhập ngày để tính —';
-    display.style.cssText = 'color:#64748b;background:#f8fafc;border-color:#e2e8f0';
+    display.style.cssText = 'color:#5f6d82;background:#f8fafc;border-color:#e2e8f0';
     hidden.value = 'chua_bat_dau';
     return;
   }
@@ -798,7 +835,7 @@ function updateAutoStatus() {
   display.textContent = info.label;
   const colorMap = {
     chua_bat_dau:   { bg:'#f1f5f9', border:'#cbd5e1', color:'#475569' },
-    dang_thuc_hien: { bg:'#dbeafe', border:'#93c5fd', color:'#1d4ed8' },
+    dang_thuc_hien: { bg:'#e1e2f3', border:'#a5a8d8', color:'#222770' },
     qua_han:        { bg:'#fee2e2', border:'#fca5a5', color:'#991b1b' },
     cham_tien_do:   { bg:'#fef3c7', border:'#fde68a', color:'#92400e' },
   };
@@ -863,13 +900,13 @@ function recalcLate() {
   }
 }
 
-function openItemForm(item=null){
+function openItemForm(item=null, opts={}){
   const w=$('item-form-wrap');
   w.style.display='block';
   $('form-title').textContent=item?'Sửa hạng mục':'Thêm hạng mục mới';
   $('f-id').value        =item?.id||'';
   $('f-name').value      =item?.name||'';
-  $('f-project').value   =item?.project_id||'';
+  $('f-project').value   =item?.project_id||opts.project_id||'';
   $('f-group').value     =item?.group_name||'';
   $('f-contractor').value=item?.contractor||'';
   $('f-assignee').value  =item ? (item.assignee||'—') : (currentUser?.name||'');
@@ -877,6 +914,7 @@ function openItemForm(item=null){
   $('f-end').value       =item?.end_date?.split('T')[0]||'';
   $('f-priority').value  =item?.priority||'binh_thuong';
   $('f-note').value      =item?.note||'';
+  loadParentOptions(item, item?.parent_id||opts.parent_id||'');
 
   // Reset checkbox hoàn thành
   const doneWrap=$('done-wrap'), doneBox=$('f-done'), lateMsg=$('done-late-msg');
@@ -905,11 +943,49 @@ function openItemForm(item=null){
   }
 }
 
+/* Ô "Thuộc hạng mục" — chỉ liệt kê hạng mục lớn của dự án đang chọn (con chỉ có 1 cấp).
+   Hạng mục đang có con thì không chuyển thành con được -> khóa ô. */
+async function loadParentOptions(item=null, chon=''){
+  const sel=$('f-parent'), hint=$('f-parent-hint');
+  const pid=$('f-project').value;
+  sel.innerHTML='<option value="">— Không (hạng mục lớn) —</option>';
+  sel.disabled=false; hint.textContent='';
+  if(item?.so_con){
+    sel.disabled=true;
+    hint.textContent=`Đang có ${item.so_con} hạng mục con nên không thể làm hạng mục con.`;
+    return;
+  }
+  if(!pid) return;
+  const ds=(await api('/items?project_id='+pid)).filter(i=>!i.parent_id&&i.id!==item?.id);
+  sel.innerHTML+=ds.map(i=>`<option value="${i.id}">${esc(i.name)}</option>`).join('');
+  sel.value=String(chon||'');
+}
+
+/* Chọn hạng mục cha thì gợi ý luôn gói thầu / đơn vị thi công của cha nếu đang trống. */
+function onParentChange(){
+  const id=parseInt($('f-parent').value);
+  const cha=id&&_allNLItems.find(i=>i.id===id);
+  if(!cha) return;
+  if(!$('f-group').value)      $('f-group').value=cha.group_name||'';
+  if(!$('f-contractor').value) $('f-contractor').value=cha.contractor||'';
+}
+
+/* Nút "➕ Con" trên dòng hạng mục lớn */
+function addChildItem(parentId){
+  const cha=_allNLItems.find(i=>i.id===parentId);
+  if(!cha) return;
+  openItemForm(null,{project_id:cha.project_id, parent_id:cha.id});
+  $('form-title').textContent='Thêm hạng mục con — '+cha.name;
+  $('f-group').value=cha.group_name||'';
+  $('f-contractor').value=cha.contractor||'';
+  $('item-form-wrap').scrollIntoView({behavior:'smooth',block:'start'});
+}
+
 function closeItemForm(){
   $('item-form-wrap').style.display='none';
   $('item-form').reset();
   $('f-status-display').textContent='— Nhập ngày để tính —';
-  $('f-status-display').style.cssText='color:#64748b;background:#f8fafc;border-color:#e2e8f0';
+  $('f-status-display').style.cssText='color:#5f6d82;background:#f8fafc;border-color:#e2e8f0';
   $('done-late-msg').style.display='none';
   $('done-wrap').style.display='none';
   if($('done-date-wrap')) $('done-date-wrap').style.display='none';
@@ -919,7 +995,8 @@ $('item-form').addEventListener('submit',async e=>{
   e.preventDefault();
   const id=$('f-id').value;
   const body={
-    project_id:$('f-project').value, name:$('f-name').value.trim(),
+    project_id:$('f-project').value, parent_id:$('f-parent').value||null,
+    name:$('f-name').value.trim(),
     group_name:$('f-group').value,   contractor:$('f-contractor').value,
     start_date:$('f-start').value,
     end_date:$('f-end').value,       status:$('f-status').value,
@@ -952,7 +1029,7 @@ async function loadItems(page=1){
 }
 
 function renderItemsPage(){
-  const items=_allNLItems;
+  const items=xepHangMucCon(_allNLItems);
   const total=items.length;
   const totalPages=Math.max(1,Math.ceil(total/NL_PER));
   _nlPage=Math.max(1,Math.min(_nlPage,totalPages));
@@ -966,18 +1043,16 @@ function renderItemsPage(){
     const st=STATUS[item.status]||{label:item.status,pill:'p-gray'};
     const od=item.end_date&&item.status!=='hoan_thanh'&&new Date(item.end_date)<new Date();
     const pri=item.priority==='khan_cap'?'🔴 ':item.priority==='quan_trong'?'⭐ ':'';
-    return `<tr>
-      <td style="color:#94a3b8;font-size:13px">${idx}</td>
-      <td>
-        <div class="tbl-name">${pri}${esc(item.name)}</div>
-        ${item.group_name?`<div class="tbl-sub">${esc(item.group_name)}</div>`:''}
-      </td>
+    return `<tr${item.parent_id?' class="hm-con-row"':''}>
+      <td style="color:#5f6d82;font-size:13px">${idx}</td>
+      <td>${tenHangMucHTML(item,_allNLItems,pri)}</td>
       <td style="color:#475569">${esc(item.project_name)}</td>
       <td><span class="pill ${st.pill}">${st.label}</span></td>
       <td style="color:#475569">${fmtDate(item.start_date)}</td>
-      <td style="${od?'color:#dc2626;font-weight:700':'color:#64748b'}">${fmtDate(item.end_date)}</td>
+      <td style="${od?'color:#c8141b;font-weight:700':'color:#5f6d82'}">${fmtDate(item.end_date)}</td>
       <td style="color:#475569">${esc(item.assignee)||'—'}</td>
       <td style="text-align:center" class="js-nhap-lieu">
+        ${item.parent_id?'':`<button class="btn-outline btn-sm" title="Thêm hạng mục con" onclick="addChildItem(${item.id})">➕ Con</button>`}
         <button class="btn-edit btn-sm" onclick='editItem(${JSON.stringify(item)})'>✏ Sửa</button>
         <button class="btn-danger btn-sm" onclick="delItem(${item.id})">🗑</button>
       </td>
@@ -1000,7 +1075,8 @@ function renderItemsPage(){
 function editItem(item){ openItemForm(item); }
 
 async function delItem(id){
-  if(!confirm('Xóa hạng mục này?')) return;
+  const soCon=_allNLItems.find(i=>i.id===id)?.so_con||0;
+  if(!confirm(soCon?`Xóa hạng mục này và ${soCon} hạng mục con của nó?`:'Xóa hạng mục này?')) return;
   await api('/items/'+id,{method:'DELETE'});
   toast('Đã xóa hạng mục'); loadItems();
 }
@@ -1073,7 +1149,7 @@ function onExcelFile(input){
 
 function parseCSV(text){
   const lines=text.trim().split(/\r?\n/);
-  if(lines.length<2){ $('excel-preview').innerHTML='<div style="color:#dc2626;padding:10px">File không đúng định dạng hoặc trống.</div>'; return; }
+  if(lines.length<2){ $('excel-preview').innerHTML='<div style="color:#c8141b;padding:10px">File không đúng định dạng hoặc trống.</div>'; return; }
   
   // Bỏ qua dòng đầu (header)
   excelRows=lines.slice(1).map(line=>{
@@ -1092,7 +1168,7 @@ function parseCSV(text){
     };
   }).filter(r=>r.name);
 
-  if(!excelRows.length){ $('excel-preview').innerHTML='<div style="color:#dc2626;padding:10px">Không tìm thấy dữ liệu hợp lệ.</div>'; return; }
+  if(!excelRows.length){ $('excel-preview').innerHTML='<div style="color:#c8141b;padding:10px">Không tìm thấy dữ liệu hợp lệ.</div>'; return; }
 
   $('excel-preview').innerHTML=`
     <div style="margin-top:12px">
@@ -1100,7 +1176,7 @@ function parseCSV(text){
       <div class="table-wrap"><table class="tbl" style="font-size:12px">
         <thead><tr><th>#</th><th>Tên hạng mục</th><th>Gói thầu</th><th>Phụ trách</th><th>Bắt đầu</th><th>Kết thúc</th><th>Ưu tiên</th></tr></thead>
         <tbody>${excelRows.map((r,i)=>`<tr>
-          <td style="color:#94a3b8">${i+1}</td>
+          <td style="color:#5f6d82">${i+1}</td>
           <td><b>${esc(r.name)||'⚠ Trống'}</b></td>
           <td>${esc(r.group_name)||'—'}</td>
           <td>${esc(currentUser?.name)||'—'}</td>
@@ -1178,7 +1254,7 @@ async function loadArchives(){
   const archives = await api('/archives');
   const el = $('archive-list');
   if(!archives.length){
-    el.innerHTML = '<div style="text-align:center;padding:60px;color:#94a3b8;font-size:15px">Chưa có dự án nào được lưu vào lịch sử.<br><small>Khi dự án hoàn thành, vào tab Nhập liệu → nhấn ✅ HT trên dự án đó.</small></div>';
+    el.innerHTML = '<div style="text-align:center;padding:60px;color:#5f6d82;font-size:15px">Chưa có dự án nào được lưu vào lịch sử.<br><small>Khi dự án hoàn thành, vào tab Nhập liệu → nhấn ✅ HT trên dự án đó.</small></div>';
     return;
   }
   el.innerHTML = archives.map(a=>{
@@ -1190,8 +1266,8 @@ async function loadArchives(){
         <div>
           <div class="archive-card-title">${esc(p.name)}</div>
           <div class="archive-card-meta">
-            ${p.code?`<span class="pill p-gray" style="font-size:11px">${esc(p.code)}</span>`:''}
-            <span style="color:#64748b;font-size:13px">Lưu trữ lúc: ${fmtDateTime(p.archived_at)}</span>
+            ${p.code?`<span class="pill p-gray" style="font-size:12px">${esc(p.code)}</span>`:''}
+            <span style="color:#5f6d82;font-size:13px">Lưu trữ lúc: ${fmtDateTime(p.archived_at)}</span>
           </div>
         </div>
         <div style="display:flex;gap:8px">
@@ -1206,8 +1282,8 @@ async function loadArchives(){
 
       <div class="archive-stats">
         <div class="astat"><div class="astat-val">${s.total_items}</div><div class="astat-label">Tổng HM</div></div>
-        <div class="astat"><div class="astat-val" style="color:#059669">${s.done_items}</div><div class="astat-label">Hoàn thành</div></div>
-        <div class="astat"><div class="astat-val" style="color:#2563eb">${donePct}%</div><div class="astat-label">Tỷ lệ HT</div></div>
+        <div class="astat"><div class="astat-val" style="color:#047857">${s.done_items}</div><div class="astat-label">Hoàn thành</div></div>
+        <div class="astat"><div class="astat-val" style="color:#2b318a">${donePct}%</div><div class="astat-label">Tỷ lệ HT</div></div>
         <div class="astat"><div class="astat-val">${p.start_date?fmtDate(p.start_date):'—'}</div><div class="astat-label">Bắt đầu</div></div>
         <div class="astat"><div class="astat-val">${p.end_date?fmtDate(p.end_date):'—'}</div><div class="astat-label">Kế hoạch xong</div></div>
       </div>
@@ -1219,12 +1295,12 @@ async function loadArchives(){
           <table class="tbl" style="font-size:13px">
             <thead><tr><th>#</th><th>Hạng mục</th><th>Trạng thái</th><th>Ngày bắt đầu</th><th>Hạn HT</th><th>Phụ trách</th><th>Tình hình cuối</th></tr></thead>
             <tbody>
-              ${a.items.map((i,idx)=>{
+              ${xepHangMucCon(a.items).map((i,idx)=>{
                 const s2=STATUS[i.status]||{label:i.status,pill:'p-gray'};
                 const lastTH=i.tinh_hinh&&i.tinh_hinh.length?i.tinh_hinh[i.tinh_hinh.length-1]:null;
-                return `<tr>
-                  <td style="color:#94a3b8">${idx+1}</td>
-                  <td><div class="tbl-name" style="font-size:13px">${esc(i.name)}</div>${i.group_name?`<div class="tbl-sub">${esc(i.group_name)}</div>`:''}</td>
+                return `<tr${i.parent_id?' class="hm-con-row"':''}>
+                  <td style="color:#5f6d82">${idx+1}</td>
+                  <td>${tenHangMucHTML(i,a.items,'','13px')}</td>
                   <td><span class="pill ${s2.pill}">${s2.label}</span></td>
                   <td style="color:#475569">${fmtDate(i.start_date)}</td>
                   <td style="color:#475569">${fmtDate(i.end_date)}</td>
@@ -1260,7 +1336,7 @@ async function resetAllData(){
 /* ═══ BOOT ═══ */
 startClock();
 if(!routeFromURL()){
-  loadProjects().then(()=>{ startDashboard(); });
+  loadProjects().then(()=>{ startDashboard(); }).catch(()=>{});
 }
 
 /* ══════════════════════════════════════════════
@@ -1313,8 +1389,10 @@ async function loadProjectDetail(projId){
 /* ── Header ── */
 /* Tính % tiến độ theo số lượng hạng mục (Cách A)
    % = số HM hoàn thành / tổng số HM × 100
+   Chỉ tính hạng mục lớn (bỏ hạng mục con), khớp với summary phía server.
 */
 function calcProgressByDate(project, items){
+  items = items.filter(i=>!i.parent_id);
   if(!items.length) return 0;
   const done = items.filter(i=>i.status==='hoan_thanh').length;
   return Math.round(done / items.length * 100);
@@ -1338,11 +1416,11 @@ function renderProjDetailHeader(d){
     <span>📅 ${p.start_date?fmtDate(p.start_date):'—'} → ${p.end_date?fmtDate(p.end_date):'—'}</span>
     ${deadlineStr?`<span>${deadlineStr}</span>`:''}`;
 
-  const pColor2 = pct>=80?'#6ee7b7':pct>=50?'#93c5fd':pct>=20?'#fde68a':'#fca5a5';
+  const pColor2 = pct>=80?'#6ee7b7':pct>=50?'#a5a8d8':pct>=20?'#fde68a':'#fca5a5';
   $('pdh-kpis').innerHTML = [
     { val: s.total,   label: 'Tổng HM',    color: '#fff' },
     { val: s.done,    label: 'Hoàn thành', color: '#6ee7b7' },
-    { val: s.inprog,  label: 'Đang TH',    color: '#93c5fd' },
+    { val: s.inprog,  label: 'Đang TH',    color: '#a5a8d8' },
     { val: s.overdue, label: 'Quá hạn',    color: '#fca5a5' },
     { val: pct+'%',   label: 'Tiến độ',    color: pColor2 },
   ].map(k=>`<div class="pdh-kpi">
@@ -1354,7 +1432,7 @@ function renderProjDetailHeader(d){
 /* ── GANTT CHART ── */
 const GANTT_STATUS_COLOR = {
   hoan_thanh:    '#10b981',
-  dang_thuc_hien:'#3b82f6',
+  dang_thuc_hien:'#4a50a8',
   cham_tien_do:  '#f59e0b',
   qua_han:       '#ef4444',
   chua_bat_dau:  '#cbd5e1',
@@ -1410,10 +1488,11 @@ function renderGantt(d){
     cur = new Date(y, m+1, 1);
   }
 
-  // Nhóm theo group_name
+  // Nhóm theo group_name; hạng mục con đứng ngay sau cha, trong nhóm của cha
+  const nhomCha = Object.fromEntries(items.map(i=>[i.id, i.group_name || 'Khác']));
   const groups = {};
-  items.forEach(i=>{
-    const g = i.group_name || 'Khác';
+  xepHangMucCon(items).forEach(i=>{
+    const g = (i.parent_id && nhomCha[i.parent_id]) || i.group_name || 'Khác';
     if(!groups[g]) groups[g]=[];
     groups[g].push(i);
   });
@@ -1444,7 +1523,7 @@ function renderGantt(d){
       rowsHTML += `<div class="gantt-row">
         <div class="gantt-row-label" title="${esc(i.name)}">
           <span style="width:8px;height:8px;border-radius:50%;background:${color};flex-shrink:0;display:inline-block"></span>
-          <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:220px">${esc(i.name)}</span>
+          <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:220px;${i.parent_id?'padding-left:14px;color:#475569':''}">${i.parent_id?'↳ ':''}${esc(i.name)}</span>
         </div>
         <div class="gantt-row-bars" style="width:${TIMELINE_W}px;position:relative">
           ${Array.from({length:months.length},(_,mi)=>`<div class="gantt-col-line" style="left:${months[mi].left}px"></div>`).join('')}
@@ -1498,7 +1577,7 @@ function syncPdHeights(){
 function renderPdTinhHinh(list){
   const el=$('pdh-tinh-hinh');
   if(!list||!list.length){
-    el.innerHTML='<div style="padding:24px;color:#94a3b8;font-size:13px;text-align:center">Chưa có cập nhật tình hình nào.</div>';
+    el.innerHTML='<div style="padding:24px;color:#5f6d82;font-size:13px;text-align:center">Chưa có cập nhật tình hình nào.</div>';
     return;
   }
   el.innerHTML=list.map(l=>`
@@ -1533,7 +1612,7 @@ let _pdPage=1;
 const PD_PER=10;
 
 function renderPdItems(items, statusFilter='', page=1){
-  const filtered = statusFilter ? items.filter(i=>i.status===statusFilter) : items;
+  const filtered = xepHangMucCon(statusFilter ? items.filter(i=>i.status===statusFilter) : items);
   const total     = filtered.length;
   const totalPages= Math.max(1, Math.ceil(total/PD_PER));
   _pdPage = Math.max(1, Math.min(page, totalPages));
@@ -1544,17 +1623,14 @@ function renderPdItems(items, statusFilter='', page=1){
     const note = deadlineNote(i);
     const num  = (_pdPage-1)*PD_PER + idx + 1;
     const lastTH = i.tinh_hinh?.length ? i.tinh_hinh[0] : null;
-    return `<tr class="pd-item-row" onclick="togglePdItemDetail(${i.id},this)" style="cursor:pointer">
-      <td style="color:#94a3b8">${num}</td>
-      <td>
-        <div class="tbl-name" style="font-size:13px">${esc(i.name)}</div>
-        ${i.group_name?`<div class="tbl-sub">${esc(i.group_name)}</div>`:''}
-      </td>
+    return `<tr tabindex="0" class="pd-item-row${i.parent_id?' hm-con-row':''}" onclick="togglePdItemDetail(${i.id},this)" style="cursor:pointer">
+      <td style="color:#5f6d82">${num}</td>
+      <td>${tenHangMucHTML(i,filtered,'','13px')}</td>
       <td><span class="pill ${s.pill}">${s.label}</span></td>
       <td style="color:#475569;white-space:nowrap">${fmtDate(i.start_date)}</td>
       <td style="color:#475569;white-space:nowrap">${fmtDate(i.end_date)}</td>
       <td style="color:#475569">${esc(i.assignee)||'—'}</td>
-      <td>${lastTH?`<span class="th-preview">${esc(lastTH.noi_dung.substring(0,40))}${lastTH.noi_dung.length>40?'…':''}</span>`:'<span style="color:#94a3b8;font-size:12px">Chưa có</span>'}</td>
+      <td>${lastTH?`<span class="th-preview">${esc(lastTH.noi_dung.substring(0,40))}${lastTH.noi_dung.length>40?'…':''}</span>`:'<span style="color:#5f6d82;font-size:12px">Chưa có</span>'}</td>
       <td><span style="${note.style}">${note.text}</span></td>
     </tr>
     <tr id="pd-detail-${i.id}" style="display:none">
@@ -1564,9 +1640,9 @@ function renderPdItems(items, statusFilter='', page=1){
             <span style="font-size:14px;font-weight:700;color:#0f172a">📋 Tình hình triển khai – ${esc(i.name)}</span>
             <button class="btn-primary btn-sm js-nhap-lieu" onclick="event.stopPropagation();openAddTinhHinhPd(${i.id})">➕ Thêm cập nhật</button>
           </div>
-          <div id="pd-th-form-${i.id}" style="display:none;padding:12px 16px;background:#eff6ff;border-bottom:1px solid #bfdbfe" onclick="event.stopPropagation()">
+          <div id="pd-th-form-${i.id}" style="display:none;padding:12px 16px;background:#f1f2fa;border-bottom:1px solid #c9cbe8" onclick="event.stopPropagation()">
             <textarea id="pd-th-input-${i.id}" rows="3" placeholder="Nhập tình hình triển khai..."
-              style="width:100%;border:1px solid #bfdbfe;border-radius:8px;padding:10px;font-size:13px;font-family:inherit;resize:vertical;outline:none"></textarea>
+              style="width:100%;border:1px solid #c9cbe8;border-radius:8px;padding:10px;font-size:13px;font-family:inherit;resize:vertical;outline:none"></textarea>
             ${thAttachHTML('pd-th-file-'+i.id)}
             <div style="display:flex;gap:8px;margin-top:8px">
               <button class="btn-primary btn-sm" onclick="event.stopPropagation();saveTinhHinhPd(${i.id})">💾 Lưu</button>
@@ -1586,7 +1662,7 @@ function renderPdItems(items, statusFilter='', page=1){
                   </div>
                 </div>
               </div>`).join('')
-            : '<div style="padding:14px 20px;color:#94a3b8;font-size:13px">Chưa có cập nhật nào.</div>'}
+            : '<div style="padding:14px 20px;color:#5f6d82;font-size:13px">Chưa có cập nhật nào.</div>'}
           </div>
         </div>
       </td>
@@ -1840,3 +1916,41 @@ function onProactiveBubbleClick(){
 }
 
 scheduleProactiveChat();
+
+/* ══ BÀN PHÍM ══
+   Enter/Space kích hoạt dòng/thẻ bấm được (tabindex="0" + onclick).
+   Modal: mở thì đưa focus vào, Tab không lọt ra ngoài, Esc để đóng, đóng thì trả focus về chỗ cũ. */
+const modalDangMo = (m) => m.classList.contains('khcn-modal-overlay') ? m.classList.contains('open') : m.style.display !== 'none';
+const modalTrenCung = () => [...document.querySelectorAll('.modal-overlay,.khcn-modal-overlay')].filter(modalDangMo).pop();
+const oFocusDuoc = (m) => [...m.querySelectorAll('button,[href],input,select,textarea,[tabindex]:not([tabindex="-1"])')]
+  .filter(el => !el.disabled && el.offsetParent !== null);
+const focusTruocKhiMo = new Map();
+
+const theoDoiModal = new MutationObserver(ds => ds.forEach(({ target: m }) => {
+  if (modalDangMo(m) && !focusTruocKhiMo.has(m)) {
+    focusTruocKhiMo.set(m, document.activeElement);
+    setTimeout(() => { if (!m.contains(document.activeElement)) oFocusDuoc(m)[0]?.focus(); });
+  } else if (!modalDangMo(m) && focusTruocKhiMo.has(m)) {
+    focusTruocKhiMo.get(m)?.focus?.();
+    focusTruocKhiMo.delete(m);
+  }
+}));
+document.querySelectorAll('.modal-overlay,.khcn-modal-overlay')
+  .forEach(m => theoDoiModal.observe(m, { attributes: true, attributeFilter: ['style', 'class'] }));
+
+document.addEventListener('keydown', (e) => {
+  const m = modalTrenCung();
+  if (m && e.key === 'Escape') { m.querySelector('.modal-close,.login-close')?.click(); return; }
+  if (m && e.key === 'Tab') {
+    const ds = oFocusDuoc(m);
+    const i = ds.indexOf(document.activeElement);
+    if (!ds.length) return;
+    if (e.shiftKey && i <= 0) { e.preventDefault(); ds[ds.length - 1].focus(); }
+    else if (!e.shiftKey && (i === -1 || i === ds.length - 1)) { e.preventDefault(); ds[0].focus(); }
+    return;
+  }
+  if ((e.key === 'Enter' || e.key === ' ') && e.target.matches?.('[tabindex="0"][onclick]')) {
+    e.preventDefault();
+    e.target.click();
+  }
+});

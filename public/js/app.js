@@ -588,8 +588,8 @@ function renderItemDetail(itemId, logs){
   </div>`;
 }
 
-/* ── Văn bản đính kèm tình hình (PDF, Word) ── */
-const TH_FILE_EXT = ['.pdf','.doc','.docx'];
+/* ── Văn bản đính kèm tình hình (PDF, Word, Excel) ── */
+const TH_FILE_EXT = ['.pdf','.doc','.docx','.xls','.xlsx'];
 const TH_FILE_MAX = 20*1024*1024;
 
 function fmtFileSize(b){
@@ -601,7 +601,7 @@ function thFilesHTML(files, onDel){
   if(!files||!files.length) return '';
   return `<div class="th-files">${files.map(f=>`
     <span class="th-file" onclick="event.stopPropagation()">
-      ${/\.pdf$/i.test(f.ten_goc)?'📕':'📘'}
+      ${/\.pdf$/i.test(f.ten_goc)?'📕':/\.xlsx?$/i.test(f.ten_goc)?'📗':'📘'}
       <a href="/api/tinh-hinh-files/${f.id}" target="_blank" rel="noopener" title="${esc(f.ten_goc)}">${esc(f.ten_goc)}</a>
       <span class="th-file-size">${fmtFileSize(f.kich_thuoc)}</span>
       ${onDel?`<button class="th-log-del js-nhap-lieu" title="Xóa file" onclick="event.stopPropagation();${onDel(f.id)}">✕</button>`:''}
@@ -612,9 +612,9 @@ function thFilesHTML(files, onDel){
 function thAttachHTML(inputId){
   return `<div class="th-attach-row">
     <label class="th-attach-btn" for="${inputId}">📎 Đính kèm văn bản</label>
-    <input type="file" id="${inputId}" multiple accept=".pdf,.doc,.docx" style="display:none"
+    <input type="file" id="${inputId}" multiple accept=".pdf,.doc,.docx,.xls,.xlsx" style="display:none"
       onchange="thShowPicked(this)">
-    <span class="th-attach-picked" id="${inputId}-picked">PDF, Word · tối đa 20 MB/file</span>
+    <span class="th-attach-picked" id="${inputId}-picked">PDF, Word, Excel · tối đa 20 MB/file</span>
   </div>`;
 }
 
@@ -622,14 +622,14 @@ function thShowPicked(input){
   const files=[...input.files];
   $(input.id+'-picked').textContent = files.length
     ? files.map(f=>f.name).join(', ')
-    : 'PDF, Word · tối đa 20 MB/file';
+    : 'PDF, Word, Excel · tối đa 20 MB/file';
 }
 
 /* Kiểm tra trước khi lưu, để không tạo cập nhật rồi mới báo file sai */
 function thCheckFiles(input){
   for(const f of (input?.files||[])){
     const ext=(f.name.match(/\.[^.]+$/)||[''])[0].toLowerCase();
-    if(!TH_FILE_EXT.includes(ext)) return `"${f.name}" không phải file PDF hoặc Word`;
+    if(!TH_FILE_EXT.includes(ext)) return `"${f.name}" không phải file PDF, Word hoặc Excel`;
     if(f.size>TH_FILE_MAX) return `"${f.name}" vượt quá 20 MB`;
   }
   return '';
@@ -1771,6 +1771,8 @@ let chatWelcomeHTML = null;
 
 function newChat(){
   chatHistory = [];
+  chatFiles = [];
+  renderChatFiles();
   const wrap = $('chat-messages');
   if(chatWelcomeHTML !== null) wrap.innerHTML = chatWelcomeHTML;
   const quickBtns = $('chat-quick');
@@ -1816,33 +1818,44 @@ function addMsg(text, role='bot'){
 async function sendChat(){
   const input = $('chat-input');
   const msg   = input.value.trim();
-  if(!msg) return;
+  if(chatFiles.some(f=>f.uploading)){ toast('Đang tải file lên, chờ chút nhé', true); return; }
+  const files = chatFiles.filter(f=>f.id);
+  if(!msg && !files.length) return;
 
   if(chatWelcomeHTML === null) chatWelcomeHTML = $('chat-messages').innerHTML;
   input.value = '';
-  addMsg(msg, 'user');
+  addMsg((msg || '(Đọc file đính kèm)') + files.map(f=>'\n📎 '+f.ten).join(''), 'user');
+  chatFiles = [];
+  renderChatFiles();
 
   // Ẩn quick buttons sau lần hỏi đầu
   const quickBtns = $('chat-quick');
   if(quickBtns) quickBtns.style.display = 'none';
 
   // Hiện typing indicator
-  const thinking = addMsg('⏳ Đang phân tích dữ liệu...', 'bot thinking');
+  const thinking = addMsg(files.length ? '⏳ Đang đọc file và phân tích...' : '⏳ Đang phân tích dữ liệu...', 'bot thinking');
   $('chat-send-btn').disabled = true;
+  $('chat-attach-btn').disabled = true;
 
   try {
     const res  = await fetch('/api/chat', {
       method:  'POST',
       headers: {'Content-Type':'application/json'},
-      body:    JSON.stringify({ message: msg, history: chatHistory }),
+      body:    JSON.stringify({ message: msg, history: chatHistory, file_ids: files.map(f=>f.id) }),
     });
     const data = await res.json();
     thinking.remove();
     if(data.error) addMsg('❌ Lỗi: '+data.error, 'bot');
     else {
       addMsg(data.reply, 'bot');
-      // Chỉ lưu lượt hỏi-đáp thành công; lỗi không đưa vào ngữ cảnh
-      chatHistory.push({ role:'user', content: msg }, { role:'assistant', content: data.reply });
+      (data.proposals||[]).forEach(renderProposal);
+      // Chỉ lưu lượt hỏi-đáp thành công; lỗi không đưa vào ngữ cảnh.
+      // user_message đã gắn sẵn ghi chú file_id để các lượt sau AI còn mở lại được file.
+      const soDeXuat = (data.proposals||[]).length;
+      chatHistory.push(
+        { role:'user', content: data.user_message || msg },
+        { role:'assistant', content: data.reply + (soDeXuat ? `\n[Đã tạo ${soDeXuat} thẻ đề xuất chờ người dùng duyệt]` : '') },
+      );
       chatHistory = chatHistory.slice(-CHAT_HISTORY_MAX);
     }
   } catch(e) {
@@ -1850,8 +1863,179 @@ async function sendChat(){
     addMsg('❌ Không kết nối được server. Thử lại sau.', 'bot');
   } finally {
     $('chat-send-btn').disabled = false;
+    $('chat-attach-btn').disabled = false;
     $('chat-input').focus();
   }
+}
+
+/* ── ĐÍNH KÈM FILE VÀO KHUNG CHAT ─────────────────────────────
+   Chọn file -> tải ngay lên /api/chat/files (lưu tạm 4 giờ trên server),
+   nhận file_id -> gửi kèm câu hỏi. AI tự mở file bằng công cụ doc_file_tai_len. */
+const CHAT_FILE_MAX = 5;
+const CHAT_FILE_EXT = ['.pdf','.doc','.docx','.xls','.xlsx'];
+let chatFiles = [];   // [{ key, ten, id?, uploading? }]
+
+function renderChatFiles(){
+  const wrap = $('chat-attach-list');
+  if(!wrap) return;
+  wrap.innerHTML = chatFiles.map(f=>`
+    <span class="chat-attach-chip${f.uploading?' uploading':''}">
+      <span title="${esc(f.ten)}">${f.uploading?'⏳':'📄'} ${esc(f.ten)}</span>
+      ${f.uploading?'':`<button onclick="chatRemoveFile('${f.key}')" title="Bỏ file" aria-label="Bỏ file ${esc(f.ten)}">✕</button>`}
+    </span>`).join('');
+}
+
+function chatRemoveFile(key){
+  chatFiles = chatFiles.filter(f=>f.key!==key);
+  renderChatFiles();
+}
+
+async function chatUploadFiles(fileList){
+  const ds = [...fileList];
+  const loi = [];
+  for(const f of ds){
+    const ext = (f.name.match(/\.[^.]+$/)||[''])[0].toLowerCase();
+    if(!CHAT_FILE_EXT.includes(ext)){ loi.push(`"${f.name}": chỉ nhận PDF, Word, Excel`); continue; }
+    if(f.size > 20*1024*1024){ loi.push(`"${f.name}": vượt quá 20 MB`); continue; }
+    if(chatFiles.length >= CHAT_FILE_MAX){ loi.push(`Tối đa ${CHAT_FILE_MAX} file mỗi lần hỏi`); break; }
+
+    const item = { key: Math.random().toString(36).slice(2), ten: f.name, uploading: true };
+    chatFiles.push(item);
+    renderChatFiles();
+    try {
+      const r = await fetch('/api/chat/files', {
+        method:'POST',
+        headers:{'Content-Type':'application/octet-stream','X-File-Name':encodeURIComponent(f.name)},
+        body:f,
+      });
+      const d = await r.json().catch(()=>({}));
+      if(!r.ok) throw new Error(d.error || `Không tải lên được "${f.name}"`);
+      item.id = d.id;
+      item.uploading = false;
+    } catch(e) {
+      loi.push(e.message);
+      chatFiles = chatFiles.filter(x=>x!==item);
+    }
+    renderChatFiles();
+  }
+  if(loi.length) toast(loi.join('\n'), true);
+  $('chat-input').focus();
+}
+
+function chatPickFiles(input){
+  chatUploadFiles(input.files || []);
+  input.value = '';
+}
+
+/* Kéo thả file vào khung chat */
+document.addEventListener('DOMContentLoaded', ()=>{
+  const panel = $('chat-panel');
+  if(!panel) return;
+  panel.addEventListener('dragover', e=>{
+    if([...(e.dataTransfer?.types||[])].includes('Files')){ e.preventDefault(); panel.classList.add('dragover'); }
+  });
+  panel.addEventListener('dragleave', e=>{ if(!panel.contains(e.relatedTarget)) panel.classList.remove('dragover'); });
+  panel.addEventListener('drop', e=>{
+    if(!e.dataTransfer?.files?.length) return;
+    e.preventDefault();
+    panel.classList.remove('dragover');
+    chatUploadFiles(e.dataTransfer.files);
+  });
+});
+
+/* ── THẺ ĐỀ XUẤT TỪ AI ────────────────────────────────────────
+   AI chỉ ĐỀ XUẤT; người dùng sửa lại rồi bấm "Áp dụng" mới gọi API thêm
+   hạng mục / thêm tình hình sẵn có (server kiểm tra quyền và dữ liệu như thường). */
+function renderProposal(p){
+  const wrap = $('chat-messages');
+  const card = document.createElement('div');
+  const laHangMuc = p.loai === 'hang_muc_moi';
+  card.className = 'chat-proposal' + (laHangMuc ? '' : ' tinh-hinh');
+  const ctx = laHangMuc
+    ? `Dự án: <b>${esc(p.project_name)}</b>${p.parent_name ? ` · Thuộc: <b>${esc(p.parent_name)}</b>` : ''}`
+    : `Dự án: <b>${esc(p.project_name)}</b> · Hạng mục: <b>${esc(p.item_name)}</b>`;
+  const body = laHangMuc ? `
+      <label>Tên hạng mục<input data-f="name" value="${esc(p.name)}" maxlength="255"></label>
+      <div class="chat-proposal-row">
+        <label>Nhóm<input data-f="group_name" value="${esc(p.group_name)}"></label>
+        <label>Đơn vị thực hiện<input data-f="contractor" value="${esc(p.contractor)}"></label>
+      </div>
+      <div class="chat-proposal-row">
+        <label>Bắt đầu<input type="date" data-f="start_date" value="${esc(p.start_date||'')}"></label>
+        <label>Kết thúc<input type="date" data-f="end_date" value="${esc(p.end_date||'')}"></label>
+      </div>
+      <label>Ghi chú<textarea data-f="note" rows="2">${esc(p.note)}</textarea></label>`
+    : `
+      <label>Nội dung tình hình<textarea data-f="noi_dung" rows="4">${esc(p.noi_dung)}</textarea></label>
+      ${p.file_id ? `<label class="chat-proposal-check"><input type="checkbox" data-f="dinh_kem" checked> Đính kèm file "${esc(p.file_ten)}"</label>` : ''}`;
+  card.innerHTML = `
+    <div class="chat-proposal-head"><span>${laHangMuc ? '➕ Đề xuất hạng mục mới' : '📝 Đề xuất cập nhật tình hình'}</span><span>#${p.id}</span></div>
+    <div class="chat-proposal-ctx">${ctx}</div>
+    ${body}
+    ${p.ly_do ? `<div class="chat-proposal-why">Căn cứ: ${esc(p.ly_do)}</div>` : ''}
+    <div class="chat-proposal-actions">
+      <button class="skip">Bỏ qua</button>
+      <button class="apply">Áp dụng</button>
+    </div>`;
+  if(typeof canNhapLieu==='function' && !canNhapLieu()) card.querySelector('.chat-proposal-actions').remove();
+  card.querySelector('.skip')?.addEventListener('click', ()=>ketThucDeXuat(card, 'Đã bỏ qua', 'skip'));
+  card.querySelector('.apply')?.addEventListener('click', ()=>apDungDeXuat(card, p));
+  wrap.appendChild(card);
+  wrap.scrollTop = wrap.scrollHeight;
+}
+
+function ketThucDeXuat(card, text, cls){
+  card.classList.add('done');
+  card.querySelectorAll('input,textarea,button').forEach(el=>el.disabled=true);
+  const act = card.querySelector('.chat-proposal-actions');
+  if(act) act.innerHTML = `<span class="chat-proposal-status ${cls}">${text}</span>`;
+}
+
+async function apDungDeXuat(card, p){
+  const v = f => card.querySelector(`[data-f="${f}"]`);
+  const btns = card.querySelectorAll('.chat-proposal-actions button');
+  btns.forEach(b=>b.disabled=true);
+  try {
+    if(p.loai === 'hang_muc_moi'){
+      const name = v('name').value.trim();
+      if(!name) throw new Error('Tên hạng mục không được để trống');
+      await api('/items', { method:'POST', body:{
+        project_id: p.project_id, parent_id: p.parent_id || '',
+        name, group_name: v('group_name').value.trim(), contractor: v('contractor').value.trim(),
+        start_date: v('start_date').value || null, end_date: v('end_date').value || null,
+        note: v('note').value.trim(),
+      }});
+      ketThucDeXuat(card, '✅ Đã thêm hạng mục', 'ok');
+    } else {
+      const noiDung = v('noi_dung').value.trim();
+      if(!noiDung) throw new Error('Nội dung tình hình không được để trống');
+      const { id } = await api(`/items/${p.item_id}/tinh-hinh`, { method:'POST', body:{ noi_dung: noiDung }});
+      let ghiChu = '✅ Đã cập nhật tình hình';
+      if(p.file_id && v('dinh_kem')?.checked){
+        try {
+          await api(`/chat/files/${p.file_id}/attach`, { method:'POST', body:{ tinh_hinh_id: id }});
+          ghiChu += ' + đính kèm file';
+        } catch(e) {
+          toast('Đã lưu tình hình nhưng chưa đính kèm được file: '+e.message, true);
+        }
+      }
+      ketThucDeXuat(card, ghiChu, 'ok');
+    }
+    toast('Đã áp dụng đề xuất');
+    chatLamMoiTrang();
+  } catch(e) {
+    btns.forEach(b=>b.disabled=false);
+    toast(e.message, true);
+  }
+}
+
+/* Nạp lại trang đang mở để thấy ngay dữ liệu vừa áp dụng. */
+function chatLamMoiTrang(){
+  const m = window.location.pathname.match(/^\/du-an\/(\d+)$/);
+  if(m && $('page-du-an')?.classList.contains('active')) return loadProjectDetail(parseInt(m[1]));
+  const active = document.querySelector('.page.active')?.id;
+  if(active==='page-nhap-lieu') return loadItems();
+  if(active==='page-dashboard') return loadDashboard();
 }
 
 function sendQuick(msg){

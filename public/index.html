@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Theo dõi Tiến độ Dự án</title>
 <link rel="stylesheet" href="/fonts/be-vietnam-pro.css">
-<link rel="stylesheet" href="/css/main.css?v=20261111h">
+<link rel="stylesheet" href="/css/main.css?v=20261215a">
 </head>
 <body>
 
@@ -463,9 +463,12 @@
     <button onclick="sendQuick('Dự án và hạng mục nào đang bị chậm tiến độ hoặc quá hạn?')">🚨 Có vấn đề</button>
     <button onclick="sendQuick('Hạng mục nào sắp đến hạn trong 7 ngày tới?')">📅 Sắp hạn</button>
   </div>
+  <div class="chat-attach-list" id="chat-attach-list"></div>
   <div class="chat-input-row">
-    <input id="chat-input" placeholder="Hỏi về dự án..." onkeydown="if(event.key==='Enter')sendChat()">
-    <button id="chat-send-btn" onclick="sendChat()">➤</button>
+    <input type="file" id="chat-file-input" multiple accept=".pdf,.doc,.docx,.xls,.xlsx" style="display:none" onchange="chatPickFiles(this)">
+    <button id="chat-attach-btn" onclick="$('chat-file-input').click()" title="Đính kèm PDF, Word, Excel (tối đa 5 file, 20 MB/file)" aria-label="Đính kèm file">📎</button>
+    <input id="chat-input" placeholder="Hỏi về dự án, hoặc đính kèm file để AI đề xuất..." onkeydown="if(event.key==='Enter')sendChat()">
+    <button id="chat-send-btn" onclick="sendChat()" aria-label="Gửi">➤</button>
   </div>
 </div>
 
@@ -736,9 +739,9 @@
 </div>
 
 <div id="toast" class="toast"></div>
-<script src="/js/auth.js?v=20261111h"></script>
-<script src="/js/khcn.js?v=20261111h"></script>
-<script src="/js/sxkd.js?v=20261111h"></script>
-<script src="/js/app.js?v=20261111h"></script>
+<script src="/js/auth.js?v=20261215a"></script>
+<script src="/js/khcn.js?v=20261215a"></script>
+<script src="/js/sxkd.js?v=20261215a"></script>
+<script src="/js/app.js?v=20261215a"></script>
 </body>
 </html>
